@@ -1,0 +1,17 @@
+# M5.9.2 needles, shared by the M5 Layout analyzer.
+#
+# needle_hex: hex bytes, spaces allowed. "??" is a wildcard byte.
+# unique:     skip and report if the needle hits more than once.
+# function:   disassemble the hit and create a function. Off for a mid-function hit.
+#
+# The low-bank vector table, startup, CCB, and checksum word are labeled by
+# address in M5Programmer. They are not needles: those CPU addresses only mean
+# that in bank 0.
+
+functions:
+  # Compare with #0x1F00, then ADD #0x0120. The hit is the compare, not an entry.
+  # One hit in 8D0907558M-D01 (file 0x20C6D, bank 2) and 8D0907558E-D03 (file 0x1BE57).
+  - name: csum_hole_end
+    needle_hex: "00 1F F2 88 F2 F4 D7 04 65 20 01 F4"
+    unique: true
+    function: false

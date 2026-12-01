@@ -1,0 +1,17 @@
+.cursor/
+.*.swp
+__pycache__/
+*.pyc
+.venv/
+*.egg-info/
+.pytest_cache/
+.gradle/
+build/
+dist/
+ghidra-extension/lib/
+ghidra-extension/bin/
+*.gpr
+*.rep/
+*.lock
+*.bin
+.DS_Store
