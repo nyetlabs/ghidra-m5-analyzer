@@ -57,6 +57,36 @@ def find_ghidra() -> Path:
     die("Ghidra not found. Set GHIDRA_INSTALL_DIR.")
 
 
+def _windows_java() -> bool:
+    # Cygwin Python is posix. The JDK on this machine is a Windows build, and
+    # that JVM cannot open a /usr or /home classpath.
+    return os.name == "nt" or sys.platform.startswith("cygwin")
+
+
+def _win_path(path: Path) -> str:
+    if not sys.platform.startswith("cygwin"):
+        return str(path)
+    return subprocess.check_output(["cygpath", "-w", str(path)], text=True).strip()
+
+
+def _win_arg(arg: str) -> str:
+    if sys.platform.startswith("cygwin") and arg and Path(arg).exists():
+        return _win_path(Path(arg))
+    return arg
+
+
+def headless_argv(install: Path, args: list[str]) -> list[str]:
+    bat = install / "support" / "analyzeHeadless.bat"
+    shell = install / "support" / "analyzeHeadless"
+    if bat.is_file() and _windows_java():
+        return ["cmd", "/c", _win_path(bat), *[_win_arg(a) for a in args]]
+    if shell.is_file():
+        return [str(shell), *args]
+    if bat.is_file():
+        return [str(bat), *args]
+    die(f"no analyzeHeadless in {install}")
+
+
 def project_dir() -> Path:
     env = os.environ.get("M5_PROJECT")
     if env:
@@ -83,8 +113,7 @@ def cmd_init(image: Path, bank: int) -> int:
         staged.write_bytes(data[start:end])
         log = headless / f"{stem}.log"
         print(f"importing {stem} at CPU 0x{FLASH_BASE:X} (log: {log})")
-        argv = [
-            str(install / "support" / "analyzeHeadless"),
+        args = [
             str(headless), "M592",
             "-import", str(staged), "-overwrite",
             "-loader", "BinaryLoader", "-loader-baseAddr", hex(FLASH_BASE),
@@ -92,8 +121,8 @@ def cmd_init(image: Path, bank: int) -> int:
             "-scriptPath", str(repo_root() / "ghidra-extension" / "ghidra_scripts"),
         ]
         if bank == 0:
-            argv += ["-preScript", "M5Seed.java"]
-        completed = subprocess.run(argv, check=False, capture_output=True, text=True)
+            args += ["-preScript", "M5Seed.java"]
+        completed = subprocess.run(headless_argv(install, args), check=False, capture_output=True, text=True)
     text = (completed.stdout or "") + (completed.stderr or "")
     log.write_text(text, encoding="utf-8", newline="\n")
     for line in text.splitlines():
@@ -117,17 +146,17 @@ def cmd_run(program: str, script: Path, script_args: list[str], write: bool) -> 
     script = resolve_script(script)
     install = find_ghidra()
     name = program if program.endswith(".bin") else program + ".bin"
-    argv = [
-        str(install / "support" / "analyzeHeadless"),
+    args = [
         str(project_dir() / "headless"), "M592",
         "-process", name, "-noanalysis",
     ]
     if not write:
-        argv.append("-readOnly")
-    argv += [
+        args.append("-readOnly")
+    args += [
         "-scriptPath", str(script.parent),
         "-postScript", script.name, *script_args,
     ]
+    argv = headless_argv(install, args)
     completed = subprocess.run(argv, check=False, capture_output=True, text=True)
     text = (completed.stdout or "") + (completed.stderr or "")
     marker = script.name + ">"

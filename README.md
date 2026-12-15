@@ -32,8 +32,8 @@ make
 `make` runs the Python tests and writes
 `ghidra-extension/dist/M5Ghidra-<version>-ghidra_<ghidra>.zip`. Install that
 zip with File > Install Extensions. `make help` lists the targets.
-`make GHIDRA_INSTALL_DIR=download GHIDRA_VERSION=12.1.4 extension` builds
-against a downloaded Ghidra 12.1. CI also builds 12.2, which needs JDK 25.
+`make GHIDRA_INSTALL_DIR=download GHIDRA_VERSION=12.2 extension` builds
+against a downloaded Ghidra 12.2. CI also builds 12.1.4.
 
 The version comes from `git describe`. A `vX.Y.Z` tag becomes `X.Y.Z`. Later
 commits add `-N-gHASH`, and a dirty tree adds `-dirty`.
@@ -68,6 +68,8 @@ Environment:
 
 - `GHIDRA_INSTALL_DIR` if Ghidra is not under `/usr/local` or `$HOME`.
 - `M5_PROJECT` if the Ghidra project is not `../ghidra-projects/M592`.
+  Opening that project with Ghidra 12.2 upgrades its databases in place,
+  and Ghidra 12.1 cannot open them afterward.
 
 `m5probe image.bin` prints the ident, the byte sum against the word at
 `0xBF00`, the hole end, the reset word, and the CCB. It does not need Ghidra.
