@@ -16,12 +16,13 @@ The CPU map, checksum, and the two reference images are in
 
 ## Setup
 
-Needs JDK 21+, Python 3.11+, and Ghidra 12.x. The processor is Ghidra's
-stock MCS-96 module. No C166 module is required. CI installs the newest
-Python 3.15 patch with `actions/setup-python` and upgrades pip when it
-creates the virtualenv. `.github/dependabot.yml` opens weekly pull requests
-for the Actions, the Gradle wrapper, and the `m5tools` version floors. The
-`3.15` line stays until it is edited.
+Needs JDK 21 with Ghidra 12.1, or JDK 25 with Ghidra 12.2, plus Python
+3.11+. The processor is Ghidra's stock MCS-96 module. No C166 module is
+required. CI installs the newest Python 3.15 patch with
+`actions/setup-python` and upgrades pip when it creates the virtualenv.
+`.github/dependabot.yml` opens weekly pull requests for the Actions, the
+Gradle wrapper, and the `m5tools` version floors. The `3.15` line stays
+until it is edited.
 
 ```bash
 echo "GHIDRA_INSTALL_DIR=/path/to/ghidra" >> ~/.gradle/gradle.properties
@@ -31,8 +32,8 @@ make
 `make` runs the Python tests and writes
 `ghidra-extension/dist/M5Ghidra-<version>-ghidra_<ghidra>.zip`. Install that
 zip with File > Install Extensions. `make help` lists the targets.
-`make GHIDRA_INSTALL_DIR=download GHIDRA_VERSION=12.1.2 extension` builds
-against a downloaded Ghidra, as CI does.
+`make GHIDRA_INSTALL_DIR=download GHIDRA_VERSION=12.1.4 extension` builds
+against a downloaded Ghidra 12.1. CI also builds 12.2, which needs JDK 25.
 
 The version comes from `git describe`. A `vX.Y.Z` tag becomes `X.Y.Z`. Later
 commits add `-N-gHASH`, and a dirty tree adds `-dirty`.

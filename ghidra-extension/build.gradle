@@ -9,9 +9,12 @@ apply from: "${ghidraDir}/support/buildExtension.gradle"
 
 def m5Version = project.findProperty('M5_VERSION') ?: 'dev'
 
-// Ghidra 12.x needs Java 21 bytecode; any JDK >= 21 can build it.
+// Bytecode follows the Ghidra install: 21 on 12.1, 25 on 12.2.
+def ghidraAppProps = new Properties()
+file("${ghidraDir}/Ghidra/application.properties").withReader { ghidraAppProps.load(it) }
+def javaRelease = ghidraAppProps.getProperty('application.java.compiler') as int
 tasks.withType(JavaCompile).configureEach {
-	options.release = 21
+	options.release = javaRelease
 }
 
 sourceSets {
