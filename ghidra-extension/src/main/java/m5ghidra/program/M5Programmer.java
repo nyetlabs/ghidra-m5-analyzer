@@ -9,6 +9,7 @@ import ghidra.program.model.data.ArrayDataType;
 import ghidra.program.model.data.ByteDataType;
 import ghidra.program.model.data.WordDataType;
 import ghidra.program.model.listing.CommentType;
+import ghidra.program.model.listing.Data;
 import ghidra.program.model.listing.Function;
 import ghidra.program.model.listing.Listing;
 import ghidra.program.model.listing.Program;
@@ -185,8 +186,11 @@ public final class M5Programmer {
 			return false;
 		}
 		Listing listing = program.getListing();
-		if (listing.getDataAt(entry) != null && listing.getInstructionAt(entry) == null) {
-			return false;
+		// Auto-analysis types the reset opcode as a pointer into the register
+		// file, and types handler entries as data. Clear that unit, then disassemble.
+		Data data = listing.getDataAt(entry);
+		if (data != null && listing.getInstructionAt(entry) == null) {
+			listing.clearCodeUnits(data.getMinAddress(), data.getMaxAddress(), false);
 		}
 		if (listing.getInstructionAt(entry) == null) {
 			new DisassembleCommand(entry, null, true).applyTo(program, monitor);

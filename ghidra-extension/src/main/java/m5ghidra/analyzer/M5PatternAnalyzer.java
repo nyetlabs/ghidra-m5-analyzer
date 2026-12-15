@@ -6,6 +6,7 @@ import ghidra.app.services.AnalyzerType;
 import ghidra.app.util.importer.MessageLog;
 import ghidra.program.model.address.AddressSetView;
 import ghidra.program.model.listing.Program;
+import ghidra.util.Msg;
 import ghidra.util.exception.CancelledException;
 import ghidra.util.task.TaskMonitor;
 
@@ -24,7 +25,9 @@ public class M5PatternAnalyzer extends AbstractAnalyzer {
 	public M5PatternAnalyzer() {
 		super(NAME, "Labels the M5.9.2 vector table, startup, and checksum word",
 			AnalyzerType.BYTE_ANALYZER);
-		setPriority(AnalysisPriority.BLOCK_ANALYSIS);
+		// Auto-analysis types the image first. Seeding earlier does not leave
+		// 0x2080 as code.
+		setPriority(AnalysisPriority.LOW_PRIORITY);
 		setSupportsOneTimeAnalysis();
 		setDefaultEnablement(true);
 	}
@@ -46,8 +49,10 @@ public class M5PatternAnalyzer extends AbstractAnalyzer {
 		}
 		int needles = M5Needles.apply(program, monitor, log);
 		String version = getClass().getPackage().getImplementationVersion();
-		log.appendMsg(NAME, "M5 layout, " + handlers + " handler(s), " + needles
-			+ " needle(s) (M5Ghidra " + (version != null ? version : "dev") + ")");
+		String line = "M5 layout, " + handlers + " handler(s), " + needles
+			+ " needle(s) (M5Ghidra " + (version != null ? version : "dev") + ")";
+		log.appendMsg(NAME, line);
+		Msg.info(this, line);
 		return true;
 	}
 }

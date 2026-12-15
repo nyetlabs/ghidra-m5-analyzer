@@ -47,8 +47,10 @@ holds the vectors and the ident. File offset `bank * 64KB + 0x200` is CPU
 `0x200`.
 
 Headless import does the same slice with BinaryLoader, so it works before the
-extension is installed. With the extension installed, auto-analysis runs
-`M5 Layout` as well.
+extension is installed. With the extension installed, `-loader M5Loader`
+selects this loader. Ghidra matches that flag to the class name. The GUI
+name is `M5.9.2`, and `-loader M5.9.2` is rejected. `-loader-Bank 0` is the
+low bank. Auto-analysis then runs `M5 Layout`.
 
 ```bash
 m5ghidra init image.bin            # bank 0, seeds vectors
