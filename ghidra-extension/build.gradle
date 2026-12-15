@@ -36,6 +36,8 @@ jar {
 // version goes in the zip name and the description.
 tasks.named('buildExtension') {
 	dependsOn 'compileScriptsJava'
+	// buildExtension copies this directory. A local pytest cache is not part of the extension.
+	exclude '.pytest_cache/**'
 	archiveFileName = "M5Ghidra-${m5Version}-ghidra_${ghidra_version}.zip"
 	filesMatching('**/extension.properties') {
 		filter(ReplaceTokens, tokens: [m5version: m5Version])
