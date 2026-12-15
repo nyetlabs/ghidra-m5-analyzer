@@ -2,6 +2,7 @@ package m5ghidra.loader;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.lang.reflect.Method;
 import java.util.Collection;
 import java.util.List;
 
@@ -82,10 +83,42 @@ public class M5Loader extends AbstractProgramWrapperLoader {
 			DomainObject domainObject, boolean isLoadIntoProgram, boolean mirrorFsLayout) {
 		List<Option> options = super.getDefaultOptions(provider, loadSpec, domainObject,
 			isLoadIntoProgram, mirrorFsLayout);
-		options.add(new Option(BANK_OPTION, Integer.class, Integer.valueOf(0),
-			"Bank", "M5",
-			"64KB window. Bank 0 holds the vectors and the ident.", false));
+		options.add(bankOption());
 		return options;
+	}
+
+	/**
+	 * Headless matches {@link Option#getArg()} against the full
+	 * {@code -loader-Bank} token. Ghidra 12.2 only parses that value on an
+	 * {@code IntegerOption}. 12.1 still parses it on {@link Option}.
+	 */
+	private static Option bankOption() {
+		String arg = "-loader-" + BANK_OPTION;
+		String help = "64KB window. Bank 0 holds the vectors and the ident.";
+		Method factory;
+		try {
+			factory = Option.class.getMethod("newInteger", String.class);
+		}
+		catch (NoSuchMethodException e) {
+			return legacyBankOption(arg, help);
+		}
+		try {
+			Object builder = factory.invoke(null, BANK_OPTION);
+			Class<?> type = builder.getClass();
+			type.getMethod("value", Object.class).invoke(builder, Integer.valueOf(0));
+			type.getMethod("commandLineArgument", String.class).invoke(builder, arg);
+			type.getMethod("group", String.class).invoke(builder, "M5");
+			type.getMethod("description", String.class).invoke(builder, help);
+			return (Option) type.getMethod("build").invoke(builder);
+		}
+		catch (ReflectiveOperationException e) {
+			throw new IllegalStateException("M5 bank option", e);
+		}
+	}
+
+	@SuppressWarnings("removal")
+	private static Option legacyBankOption(String arg, String help) {
+		return new Option(BANK_OPTION, Integer.class, Integer.valueOf(0), arg, "M5", help, false);
 	}
 
 	@Override
