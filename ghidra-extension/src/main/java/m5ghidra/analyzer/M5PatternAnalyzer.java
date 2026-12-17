@@ -14,9 +14,11 @@ import m5ghidra.needles.M5Needles;
 import m5ghidra.program.M5Programmer;
 
 /**
- * Names the M5.9.2 low-bank vector table, startup, configuration byte, and
- * checksum word on an MCS-96 program. Upper banks are left alone: they reuse
- * the same CPU addresses and do not carry the ident at {@code 0xBF06}.
+ * On a low bank, labels the vector table, startup, configuration byte,
+ * checksum word, erased hole, and ident string. A low bank is one whose
+ * ident block at {@code 0xBF06} contains M5.9 or M3.8. Upper banks reuse
+ * those CPU addresses and skip that labeling. Every MCS-96 program,
+ * including upper banks, is searched for the needles in {@code m5-core.yaml}.
  */
 public class M5PatternAnalyzer extends AbstractAnalyzer {
 

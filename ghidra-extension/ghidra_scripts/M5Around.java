@@ -1,7 +1,10 @@
-// Disassemble the function containing each address, plus its callers and callees.
-// An address must be the first byte of an instruction. The entry is the
-// instruction after the nearest preceding RET that backward-disassembles to it.
+// Rebuild a function around an instruction Ghidra split or left undefined.
+// The address must be the first byte of an instruction. The entry is the
+// instruction after the nearest preceding RET (or other instruction that
+// does not fall through) found by walking backward.
+// This deletes functions it disagrees with. Pass --write.
 // Args: address...
+//       local address...   keep far jumps as edges instead of following them
 // @category M5
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -296,7 +299,15 @@ public class M5Around extends GhidraScript {
 		return new ArrayList<Address>(out);
 	}
 
-	/** Addresses of LCALL, SCALL, and LJMP instructions that target entry. */
+	/**
+	 * Addresses of calls and jumps that target {@code entry}, scanned as raw
+	 * bytes because the caller may not be disassembled yet.
+	 * LCALL is 0xEF and LJMP is 0xE7, each followed by a signed 16-bit
+	 * displacement from the next instruction (MCS96 jmpdest16).
+	 * SCALL is opcode field 5 and SJMP is opcode field 4 in a 16-bit word
+	 * (op16 at bits 3-7). The low 11 bits are a signed displacement from the
+	 * next instruction (MCS96 jmpdest11).
+	 */
 	private List<Address> callersOf(Address entry) throws Exception {
 		List<Address> out = new ArrayList<Address>();
 		MemoryBlock block = currentProgram.getMemory().getBlock(toAddr(0x200));

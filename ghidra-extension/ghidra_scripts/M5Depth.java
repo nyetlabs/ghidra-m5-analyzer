@@ -75,27 +75,28 @@ public class M5Depth extends GhidraScript {
 			}
 		}
 		int jumpOut = 0;
-		for (Function fn : new ArrayList<Function>(depthOf.keySet().stream().map(k -> getFunctionAt(toAddr(k))).toList())) {
-			if (fn == null) {
-				continue;
-			}
-			InstructionIterator it = currentProgram.getListing().getInstructions(fn.getBody(), true);
-			while (it.hasNext()) {
-				Instruction ins = it.next();
-				if (!ins.getFlowType().isJump()) {
-					continue;
-				}
-				for (Reference ref : ins.getReferencesFrom()) {
-					if (!ref.getReferenceType().isJump()) {
+		for (List<Function> group : byDepth.values()) {
+			for (Function fn : group) {
+				InstructionIterator jumps =
+					currentProgram.getListing().getInstructions(fn.getBody(), true);
+				while (jumps.hasNext()) {
+					Instruction ins = jumps.next();
+					if (!ins.getFlowType().isJump()) {
 						continue;
 					}
-					Function dest = getFunctionContaining(ref.getToAddress());
-					long key = dest == null ? -1 : dest.getEntryPoint().getOffset();
-					if (dest == null || !depthOf.containsKey(key)) {
-						jumpOut++;
-						if (jumpOut <= 12) {
-							println(String.format("jump out %04X %s -> %04X",
-								ins.getAddress().getOffset(), ins, ref.getToAddress().getOffset()));
+					for (Reference ref : ins.getReferencesFrom()) {
+						if (!ref.getReferenceType().isJump()) {
+							continue;
+						}
+						Function dest = getFunctionContaining(ref.getToAddress());
+						long key = dest == null ? -1 : dest.getEntryPoint().getOffset();
+						if (dest == null || !depthOf.containsKey(key)) {
+							jumpOut++;
+							if (jumpOut <= 12) {
+								println(String.format("jump out %04X %s -> %04X",
+									ins.getAddress().getOffset(), ins,
+									ref.getToAddress().getOffset()));
+							}
 						}
 					}
 				}

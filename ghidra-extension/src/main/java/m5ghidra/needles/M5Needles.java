@@ -84,6 +84,12 @@ public final class M5Needles {
 		}
 	}
 
+	/**
+	 * Reads the {@code functions:} list in {@code m5-core.yaml}. Each item
+	 * needs {@code name} and {@code needle_hex}. {@code unique} and
+	 * {@code function} default to false. This is that file's shape only,
+	 * not a general YAML parser.
+	 */
 	static List<Needle> parse(String text) {
 		List<Needle> out = new ArrayList<>();
 		Matcher matcher = Pattern.compile("-\\s*name:\\s*(\\S+)([\\s\\S]*?)(?=\\n\\s*-\\s*name:|\\z)")

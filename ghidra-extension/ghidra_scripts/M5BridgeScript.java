@@ -1,6 +1,7 @@
-// Read-only localhost view of the open program, for an agent beside the GUI.
+// Read-only localhost view of the open program.
 // Writes port and token to m5-bridge.json in the project directory. Run again to restart.
 // Headless: serves currentProgram until GET /stop.
+// Send the token as the X-Token header or as ?token=. Paths are listed by GET /.
 // @category M5
 // @menupath Tools.M5.Start Agent Bridge
 

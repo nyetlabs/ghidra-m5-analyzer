@@ -1,46 +1,69 @@
 # M5.9.2 memory map
 
-Bosch Motronic 5.9.2 on the AN87C196KR (MCS-96, little-endian). The external
-flash is 128KB or 256KB. The CPU address space is 16 bits. Inside bank 0 the
-file offset equals the CPU address. Bytes `0x000`-`0x1FF` are the internal
-register file (`0xFF` in a dump) and are not imported.
+Bosch Motronic 5.9.2 on the AN87C196KR (MCS-96, little-endian). External
+flash is 128KB or 256KB. The CPU can see 64KB at a time, so each bank is
+its own Ghidra program.
 
-A switched bank is a separate program. File offset `bank * 64KB + 0x200` is
-CPU `0x200`, because `0x000`-`0x1FF` stays internal.
+Inside bank 0 the file offset equals the CPU address. Bytes `0x000`-`0x1FF`
+are the on-chip register file (`0xFF` in a dump) and are not imported. A
+higher bank is loaded the same way: file offset `bank * 64KB + 0x200` is
+CPU `0x200`, because `0x000`-`0x1FF` stays internal. The table below is
+bank 0 only. Those CPU addresses in an upper bank are different flash.
 
-## Low bank
+## Bank 0
 
 | CPU | What |
 | --- | --- |
 | `0x200`-`0xFFFF` | Bank 0 of the flash file, loaded at those addresses |
 | `0x400`-`0x4FF` | Erased hole, left out of the byte sum |
 | `0x1B00`-`0x1BFF` | Left out of the byte sum. Not always erased |
-| `0x1F00`-`0x201F` | Hole. End is `0x2020` when the checksum code adds `#0x120`, `0x2000` when it adds `#0x100` |
+| `0x1F00`-`0x201F` | Third hole. Ends at `0x2020` when the checksum code adds `#0x120`, and at `0x2000` when it adds `#0x100` |
 | `0x2000`-`0x2012` | Lower 80C196KB interrupt vectors, one little-endian word each |
 | `0x2018` | Chip configuration byte (CCB). `0xEE` on `8D0907558M` |
 | `0x2030`-`0x203E` | Upper interrupt vectors |
 | `0x2080` | Startup. The first instruction is `LD SP,#0x500` (`A1 00 05 18`). The little-endian word is `0x00A1`, which is that instruction, not a flash entry |
 | `0xBF00` | Big-endian byte-sum word |
-| `0xBF04` | Calibration word used only when a marker is present at `0x6900`, `0x7400`, or `0x6C00` |
-| `0xBF06` | Ident block. `8D0907558M` names `M5.92`. `8D0907558E` names `M3.82` in this block |
+| `0xBF04` | Calibration word, used only when a marker is present at `0x6900`, `0x7400`, or `0x6C00` |
+| `0xBF06` | Ident block. `8D0907558M` stores `M5.92` here. `8D0907558E` stores `M3.82` and still uses this map |
 
-The unmarked byte sum is `0x200`-`0xBEFF`, skipping the three holes, then 16KB
-windows from `0xC000` (12 windows on a 256KB file, 5 on 128KB). Checked
-against the sibling images:
+The third hole overlaps the vector table. When the hole ends at `0x2020`,
+the lower vectors sit inside a range the checksum skips. The vectors are
+still real code pointers. The hole is only a gap in the sum.
+
+## Byte sum
+
+`m5probe` adds bytes, keeps the low 16 bits, and compares that to the
+big-endian word at `0xBF00`.
+
+- `0x200` through `0xBEFF`, skipping the three holes above.
+- Then 16KB windows from `0xC000`. A 256KB file has 12 windows. A 128KB
+  file has 5. `0xC000` is the start of that region, not a function entry.
+
+The length of the third hole is not fixed in the file header. The checksum
+routine adds either `#0x100` or `#0x120` to `0x1F00`. `m5probe` finds that
+immediate. The analyzer looks for the longer byte string named
+`csum_hole_end` in `patterns/m5-core.yaml`. On the reference images that
+instruction is in an upper bank (`file 0x20C6D` on the M image, `file
+0x1BE57` on the E image), so it is not in the bank 0 program.
+
+Checked against the images in
+[ghidra-me7-analyzer](https://github.com/nyetlabs/ghidra-me7-analyzer)
+`example-corpus/images/8D0907558/` (local checkout
+`../ghidra-me7-analyzer`). The same files are in the private
+[ecu-corpus](https://github.com/nyetlabs/ecu-corpus) when you have access.
+Set `ECU_CORPUS` if that checkout is not `../ecu-corpus`.
 
 | Image | Size | Stored word |
 | --- | --- | --- |
 | `8D0907558M-D01` | 256KB | `EA31` |
 | `8D0907558E-D03` | 128KB | `EBCD` |
 
-`csum_hole_end` in `patterns/m5-core.yaml` is the compare/add that selects the
-`0x1F00` hole. It sits in an upper bank (`file 0x20C6D` on the M image,
-`file 0x1BE57` on the E image), so it is not in the bank 0 program.
-
 ## Handlers on 8D0907558M
 
-These targets are the vector words on that image, not fixed addresses. The
-analyzer names whatever target the loaded image stores.
+These targets are the vector words on that image. Another calibration
+stores different targets at the same slots. The analyzer names whatever
+target the loaded image has. `0xFFFF` means the slot is erased and is not
+disassembled.
 
 | Slot | Target | Name |
 | --- | --- | --- |

@@ -120,8 +120,10 @@ def cmd_init(image: Path, bank: int) -> int:
             "-processor", "MCS96:LE:16:default", "-cspec", "default",
             "-scriptPath", str(repo_root() / "ghidra-extension" / "ghidra_scripts"),
         ]
+        # After analysis. A pre-script disassembly of 0x2080 does not survive:
+        # auto-analysis types those bytes as a pointer into the register file.
         if bank == 0:
-            args += ["-preScript", "M5Seed.java"]
+            args += ["-postScript", "M5Seed.java"]
         completed = subprocess.run(headless_argv(install, args), check=False, capture_output=True, text=True)
     text = (completed.stdout or "") + (completed.stderr or "")
     log.write_text(text, encoding="utf-8", newline="\n")

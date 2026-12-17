@@ -1,5 +1,8 @@
-// Apply an m5labels.py TSV, name the reset and interrupt entries, and
+// Apply an m5labels TSV, name handlers from this image's vector words, and
 // write one decompiled C file per function. Args: labels.tsv outdir
+// The TSV rules match m5ghidra.labels.M5LabelImporter. They are copied here
+// so the script runs when the extension is not installed. Handler names
+// follow the loaded vector words. They are not addresses from one calibration.
 // @category M5
 import java.io.File;
 import java.nio.charset.StandardCharsets;
@@ -25,49 +28,29 @@ import ghidra.program.model.symbol.SymbolTable;
 
 public class M5Export extends GhidraScript {
 
-	/** Entry and name. Targets are the 80C196KB vectors, checked against this image. */
-	private static final long[][] ENTRIES = {
-		{0x2080, 0},
-		{0xC000, 0},
-		{0x2924, 0},
-		{0x233A, 0},
-		{0x29DC, 0},
-		{0x253E, 0},
-		{0x13F8, 0},
-		{0x28F3, 0},
-		{0x28F4, 0},
-		{0x28F5, 0},
-		{0x28F6, 0},
-		{0x28FF, 0},
-		{0x2908, 0},
-		{0x2909, 0},
-		{0x290A, 0},
-		{0x2B18, 0},
-		{0x2949, 0},
-		{0x24A1, 0},
-		{0x290B, 0},
-	};
-
-	private static final String[] ENTRY_NAMES = {
-		"VECTOR_Reset",
-		"Main",
-		"VECTOR_TimerOverflow",
-		"VECTOR_ADComplete",
-		"VECTOR_HSIData",
-		"VECTOR_HSO",
-		"VECTOR_HSI0",
-		"VECTOR_SoftwareTimer",
-		"VECTOR_SerialPort",
-		"VECTOR_ExtInt",
-		"VECTOR_Trap",
-		"VECTOR_UnimplementedOpcode",
-		"VECTOR_Transmit",
-		"VECTOR_Receive",
-		"VECTOR_HSIFIFO4",
-		"VECTOR_Timer2Capture",
-		"VECTOR_Timer2Overflow",
-		"VECTOR_HSIFIFOFull",
-		"VECTOR_NMI",
+	/**
+	 * Slot address and handler name. Same slots as m5ghidra.image.M5Vectors.
+	 * Startup at 0x2080 is code, not a vector word, so it is not in this table.
+	 */
+	private static final String[][] VECTORS = {
+		{"2000", "VECTOR_TimerOverflow"},
+		{"2002", "VECTOR_ADComplete"},
+		{"2004", "VECTOR_HSIData"},
+		{"2006", "VECTOR_HSO"},
+		{"2008", "VECTOR_HSI0"},
+		{"200A", "VECTOR_SoftwareTimer"},
+		{"200C", "VECTOR_SerialPort"},
+		{"200E", "VECTOR_ExtInt"},
+		{"2010", "VECTOR_Trap"},
+		{"2012", "VECTOR_UnimplementedOpcode"},
+		{"2030", "VECTOR_Transmit"},
+		{"2032", "VECTOR_Receive"},
+		{"2034", "VECTOR_HSIFIFO4"},
+		{"2036", "VECTOR_Timer2Capture"},
+		{"2038", "VECTOR_Timer2Overflow"},
+		{"203A", "VECTOR_ExtInt1"},
+		{"203C", "VECTOR_HSIFIFOFull"},
+		{"203E", "VECTOR_NMI"},
 	};
 
 	@Override
@@ -204,37 +187,53 @@ public class M5Export extends GhidraScript {
 		return null;
 	}
 
+	/** Names startup, then each handler whose vector word points into flash. */
 	private int nameEntries() throws Exception {
 		int named = 0;
-		for (int i = 0; i < ENTRY_NAMES.length; i++) {
-			monitor.checkCancelled();
-			Address addr = toAddr(ENTRIES[i][0]);
-			String name = ENTRY_NAMES[i];
-			Function fn = getFunctionAt(addr);
-			if (fn == null) {
-				Instruction ins = getInstructionAt(addr);
-				if (ins == null && getInstructionContaining(addr) != null) {
-					println("mid-instruction " + name + " at " + addr);
-					continue;
-				}
-				if (ins == null) {
-					disassemble(addr);
-				}
-				try {
-					fn = createFunction(addr, name);
-				} catch (Exception e) {
-					println("no function " + name + " " + e.getMessage());
-					continue;
-				}
-			}
-			if (fn == null) {
-				println("no function " + name);
-				continue;
-			}
-			fn.setName(name, SourceType.USER_DEFINED);
+		if (nameFunction(toAddr(0x2080), "VECTOR_Reset")) {
 			named++;
 		}
+		for (String[] row : VECTORS) {
+			monitor.checkCancelled();
+			Address slot = toAddr(Long.parseLong(row[0], 16));
+			if (!currentProgram.getMemory().contains(slot)) {
+				continue;
+			}
+			int target = getShort(slot) & 0xffff;
+			if (target < 0x200 || target == 0xffff) {
+				continue;
+			}
+			if (nameFunction(toAddr(target), row[1])) {
+				named++;
+			}
+		}
 		return named;
+	}
+
+	private boolean nameFunction(Address addr, String name) throws Exception {
+		Function fn = getFunctionAt(addr);
+		if (fn == null) {
+			Instruction ins = getInstructionAt(addr);
+			if (ins == null && getInstructionContaining(addr) != null) {
+				println("mid-instruction " + name + " at " + addr);
+				return false;
+			}
+			if (ins == null) {
+				disassemble(addr);
+			}
+			try {
+				fn = createFunction(addr, name);
+			} catch (Exception e) {
+				println("no function " + name + " " + e.getMessage());
+				return false;
+			}
+		}
+		if (fn == null) {
+			println("no function " + name);
+			return false;
+		}
+		fn.setName(name, SourceType.USER_DEFINED);
+		return true;
 	}
 
 	private int decompile(File outdir) throws Exception {

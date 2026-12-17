@@ -26,6 +26,8 @@ import ghidra.util.task.TaskMonitor;
  * Applies an {@code m5labels} TSV. Columns are {@code addr}, {@code name},
  * {@code size}, {@code width}, {@code comment}. Width 0 is an ASCII string,
  * 1 a byte, 2 a little-endian word. The first name at an address is primary.
+ * {@code M5Export.java} copies these rules so the headless script can run
+ * before this extension is installed.
  */
 public final class M5LabelImporter {
 

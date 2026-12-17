@@ -1,9 +1,12 @@
 // Seeds the 80C196KB interrupt table and the startup at CPU 0x2080.
 // The word at 0x2080 reads as an address in the register file because those
 // bytes are the startup instruction (LD SP,#imm). It is disassembled, not followed.
-// The imported block is file 0x200 through 0xFFFF placed at those addresses.
+// m5ghidra init runs this after auto-analysis. Running it earlier loses the
+// disassembly: analysis types the startup opcode as a pointer.
+// The slot table is copied from m5ghidra.image.M5Vectors so this script runs
+// when the extension is not installed. Tools > M5 > Seed Vectors is the GUI
+// action and also labels the checksum, the 0x400 hole, and the ident.
 // @category M5
-// @menupath Tools.M5.Seed Vectors
 
 import ghidra.app.script.GhidraScript;
 import ghidra.program.model.address.Address;
@@ -15,8 +18,8 @@ import ghidra.program.model.listing.Listing;
 import ghidra.program.model.symbol.SourceType;
 
 /**
- * Headless and menu entry for the low bank. The analyzer does the same work
- * when the extension is installed and this pre-script did not run.
+ * Headless seed for bank 0. The M5 Layout analyzer repeats this when the
+ * extension is installed, and adds the checksum, hole, and ident labels.
  */
 public class M5Seed extends GhidraScript {
 
@@ -102,8 +105,10 @@ public class M5Seed extends GhidraScript {
 		if (!currentProgram.getMemory().contains(entry)) {
 			return;
 		}
+		// Auto-analysis types the reset opcode, and sometimes a handler
+		// entry, as data. Clear that unit, then disassemble.
 		if (getDataAt(entry) != null && getInstructionAt(entry) == null) {
-			return;
+			clearListing(getDataAt(entry).getMinAddress(), getDataAt(entry).getMaxAddress());
 		}
 		if (getInstructionAt(entry) == null) {
 			disassemble(entry);

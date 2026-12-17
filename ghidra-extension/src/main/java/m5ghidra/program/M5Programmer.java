@@ -137,7 +137,10 @@ public final class M5Programmer {
 		label(program, space.getAddress(M5Image.IDENT + start), "IDENT", text.trim());
 	}
 
+	/** Where the part number starts inside a padded ident block. */
 	private static int indexOfPart(String text) {
+		// "8D0907558..." is the part number. Some images pad the block, so
+		// the label goes on that text, or on the first digit if it is absent.
 		int part = text.indexOf("8D0");
 		if (part >= 0) {
 			return part;

@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import os
 import re
 from pathlib import Path
+
+import pytest
 
 from m5tools.labels import build_rows
 from m5tools.layout import VECTORS, byte_sum, hole_end, is_m59, stored_sum
@@ -11,12 +14,15 @@ from m5tools.layout import VECTORS, byte_sum, hole_end, is_m59, stored_sum
 ROOT = Path(__file__).resolve().parents[3]
 JAVA_VECTORS = ROOT / "ghidra-extension/src/main/java/m5ghidra/image/M5Vectors.java"
 JAVA_SEED = ROOT / "ghidra-extension/ghidra_scripts/M5Seed.java"
-IMAGES = ROOT.parent / "ecu-corpus/images/8D0907558"
+JAVA_EXPORT = ROOT / "ghidra-extension/ghidra_scripts/M5Export.java"
+PART = "8D0907558"
+REFERENCE_BINS = ("8D0907558M-D01.bin", "8D0907558E-D03.bin")
 
 
 def test_vectors_match_java():
     text = JAVA_VECTORS.read_text(encoding="utf-8")
     seed = JAVA_SEED.read_text(encoding="utf-8")
+    export = JAVA_EXPORT.read_text(encoding="utf-8")
     slots = re.findall(
         r'new Slot\((0x[0-9A-Fa-f]+), "([^"]+)", "([^"]+)"\)', text)
     assert [(int(addr, 16), slot, handler) for addr, slot, handler in slots] == VECTORS
@@ -24,8 +30,12 @@ def test_vectors_match_java():
         assert slot in seed
         assert handler in seed
         assert f"{addr:04X}" in seed
+        assert handler in export
+        assert f"{addr:04X}" in export
     assert "VECTOR_Reset" in text
     assert "0x2080" in text
+    assert "VECTOR_Reset" in export
+    assert '"Main"' not in export
 
 
 def test_synthetic_sum_round_trip():
@@ -41,16 +51,50 @@ def test_synthetic_sum_round_trip():
     assert stored_sum(image) == byte_sum(image)
 
 
+def _image_dir(root: Path) -> Path:
+    return root / "images" / PART
+
+
+def reference_images() -> Path:
+    """Directory of the two reference bins.
+
+    ``ECU_CORPUS`` is the private corpus and is used alone. Otherwise the
+    first existing sibling checkout wins, ending at the public images in
+    ghidra-me7-analyzer.
+    """
+    env = os.environ.get("ECU_CORPUS")
+    if env:
+        path = _image_dir(Path(env))
+        missing = [name for name in REFERENCE_BINS if not (path / name).is_file()]
+        if missing:
+            pytest.fail(f"ECU_CORPUS={env} is missing {', '.join(missing)}")
+        return path
+    candidates = (
+        ROOT.parent / "ecu-corpus",
+        ROOT.parent / "me7-logger" / "ecu-corpus",
+        ROOT.parent / "ghidra-me7-analyzer" / "example-corpus",
+    )
+    for root in candidates:
+        path = _image_dir(root)
+        if path.is_dir():
+            missing = [name for name in REFERENCE_BINS if not (path / name).is_file()]
+            if missing:
+                pytest.fail(f"{path} is missing {', '.join(missing)}")
+            return path
+    pytest.skip(
+        "reference images not found; clone ../ghidra-me7-analyzer "
+        "(example-corpus/images/8D0907558) or set ECU_CORPUS"
+    )
+
+
 def test_reference_images():
+    images = reference_images()
     pairs = {
         "8D0907558M-D01.bin": 0xEA31,
         "8D0907558E-D03.bin": 0xEBCD,
     }
     for name, expect in pairs.items():
-        path = IMAGES / name
-        if not path.is_file():
-            continue
-        image = path.read_bytes()
+        image = (images / name).read_bytes()
         assert is_m59(image)
         assert hole_end(image) == 0x2020
         assert byte_sum(image) == expect
