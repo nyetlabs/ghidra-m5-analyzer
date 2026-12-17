@@ -1,8 +1,9 @@
 # M5.9.2 Ghidra toolkit
 
 Static analysis for Bosch Motronic M5.9.2 flash on the 80C196 (MCS-96).
-The processor module is the one shipped with Ghidra. This is not an ME7
-image and the ME7 loader will not accept it.
+The processor module is the one shipped with Ghidra. The class name is
+87C196. M3.82 loads the same way. This is not an ME7 image and the ME7
+loader will not accept it.
 
 The map of bank 0, the checksum, and the two reference images are in
 [docs/m5-memory-map.md](docs/m5-memory-map.md). Headless scripts are listed

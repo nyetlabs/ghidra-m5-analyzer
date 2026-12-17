@@ -2,9 +2,10 @@
 
 ``VECTORS`` matches ``m5ghidra.image.M5Vectors``. The byte sum matches
 NefMoto ``FirstWakeFlash.M38M59ByteSum``. ``hole_end`` scans the file for
-the ``ADD #0x100`` or ``ADD #0x120`` that sizes the third checksum hole.
-The analyzer uses the longer ``csum_hole_end`` pattern in
-``patterns/m5-core.yaml`` for the same instruction.
+the ``ADD #0x100`` or ``ADD #0x120`` that sizes the third checksum hole,
+allowing a short gap after the ``#0x1F00`` compare. The analyzer needle
+``csum_hole_end`` requires the fixed prefix in ``patterns/m5-core.yaml``
+and wildcards the low byte of that ``ADD``. It does not allow the gap.
 """
 
 from __future__ import annotations

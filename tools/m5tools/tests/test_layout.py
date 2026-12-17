@@ -87,6 +87,36 @@ def reference_images() -> Path:
     )
 
 
+def csum_needle() -> list[int | None]:
+    text = (ROOT / "patterns/m5-core.yaml").read_text(encoding="utf-8")
+    block = text.split("name: csum_hole_end", 1)[1]
+    hex_line = re.search(r'needle_hex:\s*"([^"]+)"', block)
+    assert hex_line is not None
+    out: list[int | None] = []
+    for token in hex_line.group(1).split():
+        out.append(None if token == "??" else int(token, 16))
+    return out
+
+
+def needle_hits(data: bytes, needle: list[int | None]) -> list[int]:
+    width = len(needle)
+    return [
+        i
+        for i in range(len(data) - width + 1)
+        if all(byte is None or data[i + n] == byte for n, byte in enumerate(needle))
+    ]
+
+
+def test_csum_needle_both_adds():
+    needle = csum_needle()
+    prefix = bytes.fromhex("001ff288f2f4d704")
+    assert needle_hits(prefix + bytes.fromhex("650001f4"), needle) == [0]
+    assert needle_hits(prefix + bytes.fromhex("652001f4"), needle) == [0]
+    images = reference_images()
+    for name in REFERENCE_BINS:
+        assert len(needle_hits((images / name).read_bytes(), needle)) == 1
+
+
 def test_reference_images():
     images = reference_images()
     pairs = {

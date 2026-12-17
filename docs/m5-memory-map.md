@@ -1,8 +1,12 @@
 # M5.9.2 memory map
 
-Bosch Motronic 5.9.2 on the AN87C196KR (MCS-96, little-endian). External
-flash is 128KB or 256KB. The CPU can see 64KB at a time, so each bank is
-its own Ghidra program.
+Bosch Motronic 5.9.2 and M3.82 on the 87C196 (MCS-96, little-endian).
+AN87C196KR and AN87C196KK are field parts. Only `06A906018CG` is named as
+KR. The ordering suffix on `8D0907558M` and `8D0907558E` is not recorded.
+`8D0907558E` is M3.82 and uses this map. External flash is 128KB or 256KB.
+The CPU can see 64KB at a time, so each bank is its own Ghidra program.
+The vector table below is the 80C196KB layout. That names the slots, not
+the part.
 
 Inside bank 0 the file offset equals the CPU address. Bytes `0x000`-`0x1FF`
 are the on-chip register file (`0xFF` in a dump) and are not imported. A
@@ -17,7 +21,7 @@ bank 0 only. Those CPU addresses in an upper bank are different flash.
 | `0x200`-`0xFFFF` | Bank 0 of the flash file, loaded at those addresses |
 | `0x400`-`0x4FF` | Erased hole, left out of the byte sum |
 | `0x1B00`-`0x1BFF` | Left out of the byte sum. Not always erased |
-| `0x1F00`-`0x201F` | Third hole. Ends at `0x2020` when the checksum code adds `#0x120`, and at `0x2000` when it adds `#0x100` |
+| `0x1F00`-`0x201F` | Third hole when the checksum adds `#0x120`. Exclusive end `0x2020` |
 | `0x2000`-`0x2012` | Lower 80C196KB interrupt vectors, one little-endian word each |
 | `0x2018` | Chip configuration byte (CCB). `0xEE` on `8D0907558M` |
 | `0x2030`-`0x203E` | Upper interrupt vectors |
@@ -26,7 +30,8 @@ bank 0 only. Those CPU addresses in an upper bank are different flash.
 | `0xBF04` | Calibration word, used only when a marker is present at `0x6900`, `0x7400`, or `0x6C00` |
 | `0xBF06` | Ident block. `8D0907558M` stores `M5.92` here. `8D0907558E` stores `M3.82` and still uses this map |
 
-The third hole overlaps the vector table. When the hole ends at `0x2020`,
+When the checksum adds `#0x100`, that hole stops at `0x2000`. When it
+adds `#0x120`, the hole ends at `0x2020` and overlaps the vector table, so
 the lower vectors sit inside a range the checksum skips. The vectors are
 still real code pointers. The hole is only a gap in the sum.
 
@@ -41,10 +46,11 @@ big-endian word at `0xBF00`.
 
 The length of the third hole is not fixed in the file header. The checksum
 routine adds either `#0x100` or `#0x120` to `0x1F00`. `m5probe` finds that
-immediate. The analyzer looks for the longer byte string named
-`csum_hole_end` in `patterns/m5-core.yaml`. On the reference images that
-instruction is in an upper bank (`file 0x20C6D` on the M image, `file
-0x1BE57` on the E image), so it is not in the bank 0 program.
+immediate across a short gap. The analyzer needle `csum_hole_end` requires
+the prefix `00 1F F2 88 F2 F4 D7 04` and `ADD #0x01xx` (`65 ?? 01`). It
+does not allow the gap. On the reference images that instruction is in an
+upper bank (`file 0x20C6D` on the M image, `file 0x1BE57` on the E image),
+so it is not in the bank 0 program.
 
 Checked against the images in
 [ghidra-me7-analyzer](https://github.com/nyetlabs/ghidra-me7-analyzer)
@@ -53,10 +59,10 @@ Checked against the images in
 [ecu-corpus](https://github.com/nyetlabs/ecu-corpus) when you have access.
 Set `ECU_CORPUS` if that checkout is not `../ecu-corpus`.
 
-| Image | Size | Stored word |
-| --- | --- | --- |
-| `8D0907558M-D01` | 256KB | `EA31` |
-| `8D0907558E-D03` | 128KB | `EBCD` |
+| Image | Size | Clock | Stored word |
+| --- | --- | --- | --- |
+| `8D0907558M-D01` | 256KB | 16 MHz (`07 80 5f 80` once) | `EA31` |
+| `8D0907558E-D03` | 128KB | 12 MHz (`05 80 47 80` once) | `EBCD` |
 
 ## Handlers on 8D0907558M
 

@@ -9,9 +9,10 @@
 # that in bank 0.
 
 functions:
-  # Compare with #0x1F00, then ADD #0x0120. The hit is the compare, not an entry.
+  # Compare with #0x1F00, then ADD #0x0100 or #0x0120. The low immediate
+  # byte is a wildcard. The hit is the compare, not an entry.
   # One hit in 8D0907558M-D01 (file 0x20C6D, bank 2) and 8D0907558E-D03 (file 0x1BE57).
   - name: csum_hole_end
-    needle_hex: "00 1F F2 88 F2 F4 D7 04 65 20 01 F4"
+    needle_hex: "00 1F F2 88 F2 F4 D7 04 65 ?? 01 F4"
     unique: true
     function: false
